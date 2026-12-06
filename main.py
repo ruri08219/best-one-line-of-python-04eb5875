@@ -6,18 +6,33 @@ tool, in a single line.
 
 The entry: read numbers from stdin, scale them to eight block characters,
 and print the chart. Paste "3 1 4 1 5 9 2 6" and get a skyline back.
+
+Before writing, main() self-checks the entry: it runs the line against a
+known sample input and refuses to write anything unless the chart comes
+out exactly as expected. That is the proof the line runs as written.
 """
 
+import io
 import os
+import sys
 
 MAX_CHARS = 500
 MIN_CHARS = 1
 OUTPUT_PATH = "/output/entry.txt"
 
+BLOCKS = "▁▂▃▄▅▆▇█"
+
+# The entry, assembled from its parts so the block scale is named once.
+# Its value is exactly one line, 129 characters, of Python.
 ENTRY = (
-    "print(''.join('\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588'[int((v-min(a))/(max(a)-min(a) or 1)*7)] "
+    "print(''.join('"
+    + BLOCKS
+    + "'[int((v-min(a))/(max(a)-min(a) or 1)*7)] "
     "for v in a) if (a:=[float(s) for s in input().split()]) else '')"
 )
+
+SAMPLE_INPUT = "3 1 4 1 5 9 2 6"
+SAMPLE_OUTPUT = "▂▁▃▁▄█▁▅"
 
 
 def validate_entry(entry: str) -> str:
@@ -36,6 +51,24 @@ def validate_entry(entry: str) -> str:
     return entry
 
 
+def self_check(entry: str) -> None:
+    """Run the entry line on the sample input; fail unless the chart matches."""
+    old_stdin, old_stdout = sys.stdin, sys.stdout
+    try:
+        sys.stdin = io.StringIO(SAMPLE_INPUT + "\n")
+        buffer = io.StringIO()
+        sys.stdout = buffer
+        exec(compile(entry, "<entry>", "exec"), {})
+        result = buffer.getvalue().strip()
+    finally:
+        sys.stdin, sys.stdout = old_stdin, old_stdout
+    if result != SAMPLE_OUTPUT:
+        raise AssertionError(
+            "entry self-check failed: expected %r, got %r"
+            % (SAMPLE_OUTPUT, result)
+        )
+
+
 def write_entry(entry: str, path: str = OUTPUT_PATH) -> None:
     """Write the entry atomically, mode 0644 set before the replace."""
     entry = validate_entry(entry)
@@ -50,6 +83,7 @@ def write_entry(entry: str, path: str = OUTPUT_PATH) -> None:
 
 
 def main() -> None:
+    self_check(ENTRY)
     write_entry(ENTRY)
 
 
